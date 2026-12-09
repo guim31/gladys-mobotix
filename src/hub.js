@@ -495,6 +495,7 @@ export class MobotixHub {
         await this.gladys.setConnectionStatus(false, status.message);
       }
       this.statusKey = key; // only once Gladys took it: a failed call is sent again
+      this.statusFailedKey = null;
     } catch (err) {
       if (this.statusFailedKey !== key) {
         this.statusFailedKey = key; // one line, not one per reading
