@@ -17,6 +17,7 @@ process.env.LOG_LEVEL ??= 'silent';
 
 export const ORIGINS = {
   m16: 'http://192.0.2.10',
+  alias: 'http://192.0.2.30',
   t26: 'http://192.0.2.20',
 };
 

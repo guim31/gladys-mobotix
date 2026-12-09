@@ -120,7 +120,8 @@ muestra en rojo en los registros de la escena.
 - El movimiento se lee, no se recibe: un movimiento más corto que el intervalo
   de lectura puede escapar a la función de movimiento, pero no el evento que
   dispara en la cámara (la fecha del evento cambia).
-- Imágenes: como máximo una cada 10 segundos por cámara.
+- Imágenes: como máximo una cada 10 segundos por cámara, 5 segundos con un
+  evento o una acción de escena (se reutiliza una imagen reciente).
 
 ## Solución de problemas
 

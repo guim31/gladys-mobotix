@@ -25,6 +25,7 @@ test('refresh_snapshot sends a fresh image of the camera', async (t) => {
   const w = await world(t);
   const camera = ids(w.gladys, 'm16').device;
   const images = w.fake.cameraImages.length;
+  w.clock.advance(10_000); // the image sent when the camera was added is no longer fresh
   const ack = await w.fake.sceneAction('refresh_snapshot', { camera });
   assert.equal(ack.success, true);
   assert.equal(w.fake.cameraImages.length, images + 1);
@@ -32,6 +33,7 @@ test('refresh_snapshot sends a fresh image of the camera', async (t) => {
 
   assertFailure(await w.fake.sceneAction('refresh_snapshot', { camera: 'nope' }), /Choisissez/);
   w.cameras.m16.online = false;
+  w.clock.advance(10_000);
   assertFailure(await w.fake.sceneAction('refresh_snapshot', { camera }), /ne répond pas/);
 });
 

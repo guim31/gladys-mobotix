@@ -119,7 +119,8 @@ leeres Feld) erscheint rot in den Protokollen der Szene.
 - Bewegung wird gelesen, nicht gepusht: Eine Bewegung, die kürzer als das
   Leseintervall ist, kann der Bewegungsfunktion entgehen, das Ereignis, das sie
   auf der Kamera auslöst, aber nicht (das Ereignisdatum ändert sich).
-- Bilder: höchstens eins alle 10 Sekunden pro Kamera.
+- Bilder: höchstens eins alle 10 Sekunden pro Kamera, 5 Sekunden bei einem
+  Ereignis oder einer Szenenaktion (ein frisches Bild wird wiederverwendet).
 
 ## Fehlerbehebung
 

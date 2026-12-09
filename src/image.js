@@ -25,10 +25,14 @@ export const fitsCamera = (bytes) =>
 /**
  * A snapshot that fits Gladys, or null.
  * @param {(options: { size: string, quality: number }) => Promise<Buffer>} take
+ * @param {{ retry?: () => boolean }} [options] whether a smaller size can help
  * @returns {Promise<string|null>}
  */
-export async function fittedSnapshot(take) {
-  for (const attempt of ATTEMPTS) {
+export async function fittedSnapshot(take, { retry = () => true } = {}) {
+  for (const [index, attempt] of ATTEMPTS.entries()) {
+    if (index > 0 && !retry()) {
+      return null;
+    }
     const bytes = await take(attempt);
     if (isJpeg(bytes) && fitsCamera(bytes)) {
       return `${CAMERA_PREFIX}${bytes.toString('base64')}`;

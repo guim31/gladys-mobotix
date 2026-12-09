@@ -38,6 +38,9 @@ export class MobotixError extends Error {
 }
 
 export const REQUEST_TIMEOUT_MS = 10_000;
+// A command (sound, message, signal output) answers at once or not at all:
+// short, so that a failure shows before the scene action times out.
+export const COMMAND_TIMEOUT_MS = 5_000;
 
 /** `192.0.2.10`, `cam.local:8080`, `https://192.0.2.10` → an origin, or null. */
 export function toOrigin(host) {
@@ -88,11 +91,18 @@ export class MobotixClient {
     this.challenge = null;
     this.basic = false;
     this.nc = 0;
+    // One request at a time: the Digest nonce and counter are shared, and a
+    // camera web server serves its own clients too.
+    this.queue = Promise.resolve();
+    /** false once the camera answered that it has no /cgi-bin/image.jpg. */
+    this.imageJpg = null;
   }
 
-  /** Talk to the camera again after a refused password (user action). */
+  /** Talk to the camera again after a refused password (user action), scheme learned again. */
   unblock() {
     this.blocked = false;
+    this.basic = false;
+    this.challenge = null;
   }
 
   refuse() {
@@ -107,7 +117,13 @@ export class MobotixClient {
    * cached Digest one, the camera may have moved to a new nonce: one more try.
    * @returns {Promise<{ status: number, headers: object, body: Buffer }>}
    */
-  async get(path) {
+  get(path, options) {
+    const run = this.queue.then(() => this.exchange(path, options));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  async exchange(path, { timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
     let fresh = false;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (this.blocked) {
@@ -134,7 +150,7 @@ export class MobotixClient {
       try {
         response = await this.request(`${this.origin}${path}`, {
           headers,
-          timeoutMs: REQUEST_TIMEOUT_MS,
+          timeoutMs,
         });
       } catch (err) {
         const code = err?.code ? ` (${err.code})` : '';
@@ -181,7 +197,9 @@ export class MobotixClient {
    */
   async rcontrol(action, params = {}) {
     const query = new URLSearchParams({ action, ...params }).toString();
-    const { body } = await this.get(`/control/rcontrol?${query}`);
+    const { body } = await this.get(`/control/rcontrol?${query}`, {
+      timeoutMs: COMMAND_TIMEOUT_MS,
+    });
     const text = body.toString('utf8');
     if (RCONTROL_ERROR.test(text.slice(0, 500))) {
       throw new MobotixError(ERROR_KINDS.REFUSED, text.trim().split('\n')[0].slice(0, 120));
@@ -195,16 +213,22 @@ export class MobotixClient {
    * @returns {Promise<Buffer>}
    */
   async snapshot({ size, quality }) {
-    try {
-      const { body } = await this.get(
-        `/cgi-bin/image.jpg?size=${size}&quality=${quality}&error=empty`,
-      );
-      if (body.length > 0) {
-        return body;
-      }
-    } catch (err) {
-      if (err.kind !== ERROR_KINDS.HTTP) {
-        throw err;
+    if (this.imageJpg !== false) {
+      try {
+        const { body } = await this.get(
+          `/cgi-bin/image.jpg?size=${size}&quality=${quality}&error=empty`,
+        );
+        if (body.length > 0) {
+          this.imageJpg = true;
+          return body;
+        }
+      } catch (err) {
+        if (err.kind !== ERROR_KINDS.HTTP && err.kind !== ERROR_KINDS.FORBIDDEN) {
+          throw err;
+        }
+        if (err.status === 404) {
+          this.imageJpg = false;
+        }
       }
     }
     // No image.jpg (or no image for these parameters): the live image as set

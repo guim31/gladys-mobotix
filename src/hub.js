@@ -14,7 +14,8 @@
 // record on): a fresh image and the `event_recorded` scene trigger.
 //
 // Snapshots: every `snapshot_interval` minutes (0: only on events and when
-// Gladys asks), at most one every 10 s per camera (Gladys takes 12 a minute).
+// Gladys asks), at most one every 10 s per camera, 5 s on an event or a scene
+// (Gladys takes 12 a minute).
 //
 // What is learned of each camera (MAC address, name, firmware, sensors) is
 // kept under /data, so a camera that is off when the integration starts keeps
@@ -70,17 +71,28 @@ export class MobotixHub {
     return this.config?.language ?? 'fr';
   }
 
-  async start(config) {
-    this.saved = (await this.store.load()).cameras ?? {};
-    await this.apply(config);
-    logger.info(`Started with ${this.cameras.size} camera(s)`);
+  /** Start, reconfigure and resync run one after the other, never interleaved. */
+  serialize(task) {
+    const run = (this.lifecycle ?? Promise.resolve()).then(task, task);
+    this.lifecycle = run.catch(() => {});
+    return run;
   }
 
-  async reconfigure(config) {
-    this.stopTimers();
-    await this.reading;
-    await this.apply(config);
-    logger.info(`Configuration applied: ${this.cameras.size} camera(s)`);
+  start(config) {
+    return this.serialize(async () => {
+      this.saved = (await this.store.load()).cameras ?? {};
+      await this.apply(config);
+      logger.info(`Started with ${this.cameras.size} camera(s)`);
+    });
+  }
+
+  reconfigure(config) {
+    return this.serialize(async () => {
+      this.stopTimers();
+      await this.reading;
+      await this.apply(config);
+      logger.info(`Configuration applied: ${this.cameras.size} camera(s)`);
+    });
   }
 
   async apply(config) {
@@ -109,6 +121,7 @@ export class MobotixHub {
             lastEvent: null,
             lastReadAt: 0,
             lastSnapshotAt: 0,
+            lastImage: null,
             events: [],
           },
         ];
@@ -118,15 +131,17 @@ export class MobotixHub {
     this.gladys.forgetPublishedStates?.();
     await this.publishDevices();
     await this.readAll({ force: true });
+    this.stopTimers();
     this.startTimers();
   }
 
   /** Gladys restarted: send again what it may have lost. */
-  async resync(config) {
-    this.stopTimers();
-    await this.reading;
-    this.gladys.forgetPublishedStates?.();
-    await this.apply(config);
+  resync(config) {
+    return this.serialize(async () => {
+      this.stopTimers();
+      await this.reading;
+      await this.apply(config);
+    });
   }
 
   startTimers() {
@@ -177,8 +192,16 @@ export class MobotixHub {
     return this.added(camera)?.name ?? (camera.id ? cameraName(camera) : camera.origin);
   }
 
+  /** The cameras whose identity is known, one per MAC address (two addresses, one camera). */
   known() {
-    return [...this.cameras.values()].filter((camera) => camera.id);
+    const seen = new Set();
+    return [...this.cameras.values()].filter((camera) => {
+      if (!camera.id || seen.has(camera.id)) {
+        return false;
+      }
+      seen.add(camera.id);
+      return true;
+    });
   }
 
   async publishDevices() {
@@ -312,6 +335,9 @@ export class MobotixHub {
 
   async readSucceeded(camera, reading) {
     const wasOffline = camera.online === false;
+    if (!wasOffline && camera.failures > 0) {
+      logger.info(`${camera.origin} answers again`);
+    }
     camera.error = null;
     camera.failures = 0;
     camera.online = true;
@@ -327,10 +353,18 @@ export class MobotixHub {
       camera.name !== (reading.name ?? camera.name) ||
       camera.firmware !== (reading.firmware ?? camera.firmware);
     if (camera.id !== reading.id || learned.length > 0) {
+      if (camera.id !== reading.id) {
+        // Another camera at this address: its events are not the old one's.
+        camera.lastEvent = null;
+        camera.sensors = [];
+      }
       camera.id = reading.id;
       camera.name = reading.name ?? camera.name;
       camera.firmware = reading.firmware ?? camera.firmware;
-      camera.sensors = [...camera.sensors, ...learned];
+      camera.sensors = [
+        ...camera.sensors,
+        ...sensors.filter((key) => !camera.sensors.includes(key)),
+      ];
       await this.safe(() => this.publishDevices());
     } else {
       camera.name = reading.name ?? camera.name;
@@ -446,12 +480,16 @@ export class MobotixHub {
     if (key === this.statusKey) {
       return;
     }
-    this.statusKey = key;
-    await this.safe(() =>
-      status.connected
-        ? this.gladys.setConnectionStatus(true)
-        : this.gladys.setConnectionStatus(false, status.message),
-    );
+    try {
+      if (status.connected) {
+        await this.gladys.setConnectionStatus(true);
+      } else {
+        await this.gladys.setConnectionStatus(false, status.message);
+      }
+      this.statusKey = key; // only once Gladys took it: a failed call is sent again
+    } catch (err) {
+      logger.warn(`Gladys refused the connection status: ${err.message}`);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -459,10 +497,14 @@ export class MobotixHub {
   // ---------------------------------------------------------------------------
 
   async takeImage(camera) {
-    const image = await fittedSnapshot((options) => camera.client.snapshot(options));
+    const image = await fittedSnapshot((options) => camera.client.snapshot(options), {
+      // Without image.jpg the second size would fetch the same current.jpg again.
+      retry: () => camera.client.imageJpg !== false,
+    });
     if (!image) {
       throw new ActionFailure(TEXT.snapshotFailed);
     }
+    camera.lastImage = { at: this.now(), image };
     return image;
   }
 
@@ -533,7 +575,8 @@ export class MobotixHub {
 
   async command(externalId, action, params, label) {
     const camera = this.requireCamera(externalId);
-    camera.client.unblock();
+    // A camera stopped after a refused password stays stopped: a scene must
+    // not send the wrong password again at every run (BLOCKED → red message).
     try {
       await camera.client.rcontrol(action, params);
     } catch (err) {
@@ -554,17 +597,26 @@ export class MobotixHub {
   async refreshSnapshot(externalId) {
     const camera = this.requireCamera(externalId);
     const device = this.added(camera);
-    let image;
+    if (!device) {
+      throw new ActionFailure(TEXT.unknownCamera);
+    }
+    const at = this.now();
+    // An image of less than 5 s (an event just sent one) is fresh enough:
+    // Gladys takes 12 images a minute per camera.
+    if (camera.lastImage && at - camera.lastImage.at < MIN_SNAPSHOT_GAP_MS / 2) {
+      logger.info(`${this.displayName(camera)}: image already fresh for a scene`);
+      return;
+    }
     try {
-      image = await this.takeImage(camera);
+      camera.lastSnapshotAt = at;
+      const image = await this.takeImage(camera);
+      await this.gladys.publishCameraImage(device.external_id, image);
     } catch (err) {
       if (err instanceof ActionFailure) {
         throw err;
       }
-      throw new ActionFailure(errorText(err));
+      throw new ActionFailure(err.kind ? errorText(err) : TEXT.snapshotFailed);
     }
-    camera.lastSnapshotAt = this.now();
-    await this.gladys.publishCameraImage(device?.external_id ?? externalId, image);
     logger.info(`${this.displayName(camera)}: image refreshed by a scene`);
   }
 

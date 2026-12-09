@@ -120,7 +120,8 @@ s'affiche en rouge dans les journaux de la scène.
 - Le mouvement est lu, pas poussé : un mouvement plus court que l'intervalle de
   lecture peut échapper à la fonctionnalité de mouvement, mais pas l'événement
   qu'il déclenche sur la caméra (la date d'événement change).
-- Images : au plus une toutes les 10 secondes par caméra.
+- Images : au plus une toutes les 10 secondes par caméra, 5 secondes sur un
+  événement ou une action de scène (une image récente est reprise).
 
 ## Dépannage
 

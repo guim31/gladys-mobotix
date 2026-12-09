@@ -429,7 +429,7 @@
         "de": "Nimmt ein neues Bild der Kamera für Gladys auf, um es danach in einer Nachricht zu senden.",
         "es": "Toma una imagen nueva de la cámara para Gladys, para enviarla después en un mensaje."
       },
-      "timeout_seconds": 30,
+      "timeout_seconds": 60,
       "fields": [
         {
           "key": "camera",

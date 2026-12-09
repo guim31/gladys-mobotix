@@ -305,3 +305,56 @@ test('a normal cycle writes nothing at info, and never the password', async (t) 
   assert.equal(t26Lines.length, 3, t26Lines.join('\n')); // first failure, offline, back
   assert.ok(logs.lines.every((line) => !line.includes(PASSWORD)));
 });
+
+test('a scene never retries a refused password', async (t) => {
+  const cameras = createCameras();
+  const w = await world(t, { cameras });
+  await createAll(w);
+  cameras.m16.password = 'changed-on-the-camera';
+  await w.read();
+  assert.equal(cameras.m16.requests.length > 0, true);
+  const count = cameras.m16.requests.length;
+  const ack = await w.fake.sceneAction('play_sound', {
+    camera: ids(w.gladys, 'm16').device,
+    sound: 'Alarm',
+  });
+  assert.equal(ack.success, false);
+  assert.match(ack.error.fr, /Arrêté après un mot de passe refusé/);
+  assert.equal(cameras.m16.requests.length, count, 'no request once stopped');
+});
+
+test('refresh_snapshot reuses an image of an event, and fails in red when Gladys refuses it', async (t) => {
+  const w = await world(t);
+  await createAll(w);
+  const camera = ids(w.gladys, 'm16').device;
+  w.cameras.m16.set('LEV.DATE', '2026-12-01 10:09:00');
+  await w.read(20_000);
+  const images = w.fake.cameraImages.length;
+  assert.equal((await w.fake.sceneAction('refresh_snapshot', { camera })).success, true);
+  assert.equal(w.fake.cameraImages.length, images, 'the image of the event is fresh');
+
+  w.clock.advance(10_000);
+  t.mock.method(w.gladys, 'publishCameraImage', async () => {
+    throw new Error('404 camera disabled');
+  });
+  const ack = await w.fake.sceneAction('refresh_snapshot', { camera });
+  assert.equal(ack.success, false);
+  assert.ok(ack.error.fr);
+});
+
+test('one camera behind two addresses is one device; a new camera at an address is no event', async (t) => {
+  const cameras = createCameras();
+  const config = { ...BASE_CONFIG, hosts: '192.0.2.10, 192.0.2.20, 192.0.2.30' };
+  const shared = cameras.m16;
+  const w = await world(t, {
+    cameras: { ...cameras, alias: shared },
+    config,
+  });
+  assert.equal(w.fake.discoveredDevices.length, 2);
+  await createAll(w);
+
+  shared.set('ID.MAC', '00:03:C5:99:99:99');
+  shared.set('LEV.DATE', '2026-12-01 11:00:00');
+  await w.read();
+  assert.ok(!w.fake.sceneEvents.some((event) => event.key === 'event_recorded'));
+});

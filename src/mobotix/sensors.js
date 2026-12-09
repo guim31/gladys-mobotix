@@ -13,7 +13,6 @@
 
 export const FIELDS = Object.freeze([
   ['mac', 'ID.MAC'],
-  ['name', 'ID.NAM'],
   ['firmware', 'ID.SWV'],
   ['motionWindows', 'SEN.VM1'],
   ['pir', 'SEN.PIR'],
@@ -23,6 +22,8 @@ export const FIELDS = Object.freeze([
   ['outdoorTemperature', 'SEN.TOU.CELSIUS'],
   ['input', 'SEN.INA'],
   ['lastEvent', 'LEV.DATE'],
+  // Last: a free name may hold the separator; what goes beyond is its own.
+  ['name', 'ID.NAM'],
 ]);
 
 const START = 'GLADYS-MX[';
@@ -65,14 +66,15 @@ export function macId(text) {
 export function parseSensors(text) {
   const body = String(text ?? '');
   const start = body.indexOf(START);
-  const end = body.indexOf(END, start + START.length);
-  if (start < 0 || end < 0) {
+  const end = body.lastIndexOf(END);
+  if (start < 0 || end < start + START.length) {
     throw new Error('The camera did not answer the gettext request');
   }
   const parts = body.slice(start + START.length, end).split('|');
-  if (parts.length !== FIELDS.length) {
+  if (parts.length < FIELDS.length) {
     throw new Error('Unexpected gettext answer');
   }
+  parts.splice(FIELDS.length - 1, parts.length, parts.slice(FIELDS.length - 1).join('|'));
   const raw = Object.fromEntries(FIELDS.map(([key], index) => [key, parts[index]]));
   const windows = String(raw.motionWindows ?? '').trim();
   const lux = numberOf(raw.luxRight) ?? numberOf(raw.luxLeft);

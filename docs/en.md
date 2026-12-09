@@ -111,7 +111,8 @@ red in the scene logs.
 - Motion is read, not pushed: a motion shorter than the reading interval can be
   missed by the motion feature, but the event it triggers on the camera is not
   (the event date moves).
-- Images: at most one every 10 seconds per camera.
+- Images: at most one every 10 seconds per camera, 5 seconds on an event or a
+  scene action (a fresh image is reused).
 
 ## Troubleshooting
 

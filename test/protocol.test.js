@@ -102,3 +102,19 @@ test('an rcontrol error line is a refusal', async () => {
   await client(camera).rcontrol('sound', { soundfile: 'Alarm' });
   assert.deepEqual(camera.commands, [{ action: 'sound', file: 'Alarm' }]);
 });
+
+test('a camera name holding the separator still parses', () => {
+  const camera = new FakeMobotix({ model: 'm16' });
+  camera.set('ID.NAM', 'Garage | east');
+  const reading = parseSensors(camera.substitute(SENSOR_MESSAGE));
+  assert.equal(reading.name, 'Garage | east');
+  assert.equal(reading.internalTemperature, 38.5);
+});
+
+test('concurrent requests share one Digest session without a false refusal', async () => {
+  const camera = new FakeMobotix({ model: 'm16', auth: 'digest' });
+  const shared = client(camera);
+  const answers = await Promise.all(Array.from({ length: 5 }, () => shared.getText('$(ID.NAM)')));
+  assert.ok(answers.every((text) => text.includes('mx10-10-11-12')));
+  assert.equal(shared.blocked, false);
+});

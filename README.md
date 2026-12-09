@@ -74,6 +74,10 @@ every setting.
   is printed (handled: empty, unreplaced, or a placeholder) and the error lines
   of `rcontrol` come from the documentation, not from a device.
 - The MOBOTIX 7 platform (M73, S74…): not verified.
+- The success of `sound`, `message` and `sigout` is read as "no error line in
+  the answer"; the parameter names (`soundfile`, `name`, `profile`) come from
+  the manual and were not tried on a camera.
+- The `size=640x480` / `320x240` values of `image.jpg`.
 
 ## Limitations
 
