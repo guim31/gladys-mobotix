@@ -1,177 +1,630 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "MOBOTIX",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "MOBOTIX cameras, locally: images, motion, PIR, light, temperature, events.",
+    "fr": "Caméras MOBOTIX en local : images, mouvement, PIR, luminosité, température, événements.",
+    "de": "MOBOTIX-Kameras lokal: Bilder, Bewegung, PIR, Helligkeit, Temperatur, Ereignisse.",
+    "es": "Cámaras MOBOTIX en local: imágenes, movimiento, PIR, luz, temperatura y eventos."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-mobotix:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-mobotix/main/cover.png",
+  "categories": ["security"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your MOBOTIX cameras",
+        "fr": "Vos caméras MOBOTIX",
+        "de": "Deine MOBOTIX-Kameras",
+        "es": "Sus cámaras MOBOTIX"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "MOBOTIX cameras and door stations on your network, through their HTTP API. Use a user account of the camera whose group has the HTTP API right. Nothing goes through a cloud. Developed without the hardware: feedback welcome.",
+        "fr": "Caméras et portiers MOBOTIX de votre réseau, par leur API HTTP. Utilisez un compte de la caméra dont le groupe a le droit « API HTTP ». Rien ne passe par un cloud. Développée sans le matériel : vos retours sont bienvenus.",
+        "de": "MOBOTIX-Kameras und Türstationen in deinem Netzwerk, über ihre HTTP-API. Verwende ein Konto der Kamera, dessen Gruppe das Recht „HTTP-API“ hat. Nichts läuft über eine Cloud. Ohne die Hardware entwickelt: Rückmeldungen willkommen.",
+        "es": "Cámaras y porteros MOBOTIX de su red, mediante su API HTTP. Utilice una cuenta de la cámara cuyo grupo tenga el derecho «API HTTP». Nada pasa por una nube. Desarrollada sin el hardware: sus comentarios son bienvenidos."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-mobotix/blob/main/docs/en.md",
+          "label": {
+            "en": "Documentation",
+            "fr": "Documentation",
+            "de": "Dokumentation",
+            "es": "Documentación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "hosts",
+      "type": "string",
+      "label": {
+        "en": "Camera addresses",
+        "fr": "Adresses des caméras",
+        "de": "Adressen der Kameras",
+        "es": "Direcciones de las cámaras"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "description": {
+        "en": "IP addresses or names, separated by commas, with :port if not 80, https:// for HTTPS.",
+        "fr": "Adresses IP ou noms, séparés par des virgules, avec :port si ce n'est pas 80, https:// pour HTTPS.",
+        "de": "IP-Adressen oder Namen, durch Kommas getrennt, mit :Port, falls nicht 80, https:// für HTTPS.",
+        "es": "Direcciones IP o nombres, separados por comas, con :puerto si no es 80, https:// para HTTPS."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.30, 192.168.1.31",
+        "fr": "ex. 192.168.1.30, 192.168.1.31",
+        "de": "z. B. 192.168.1.30, 192.168.1.31",
+        "es": "p. ej. 192.168.1.30, 192.168.1.31"
+      },
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "default": ""
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "User name",
+        "fr": "Nom d'utilisateur",
+        "de": "Benutzername",
+        "es": "Nombre de usuario"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
       "required": false,
-      "default": "celsius",
+      "default": "admin"
+    },
+    {
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
+      },
+      "description": {
+        "en": "Sent to the cameras only, never to a cloud. The integration stops at the first refusal, so as not to insist with a wrong password.",
+        "fr": "Envoyé aux caméras seulement, jamais à un cloud. L'intégration s'arrête au premier refus, pour ne pas insister avec un mauvais mot de passe.",
+        "de": "Wird nur an die Kameras gesendet, nie an eine Cloud. Die Integration stoppt bei der ersten Ablehnung, um mit einem falschen Passwort nicht weiterzuprobieren.",
+        "es": "Solo se envía a las cámaras, nunca a una nube. La integración se detiene al primer rechazo, para no insistir con una contraseña incorrecta."
+      },
+      "required": true
+    },
+    {
+      "key": "interval",
+      "type": "select",
+      "label": {
+        "en": "Sensor reading",
+        "fr": "Lecture des capteurs",
+        "de": "Lesen der Sensoren",
+        "es": "Lectura de los sensores"
+      },
+      "description": {
+        "en": "How often motion, sensors and new events are read on each camera.",
+        "fr": "Fréquence de lecture du mouvement, des capteurs et des nouveaux événements de chaque caméra.",
+        "de": "Wie oft Bewegung, Sensoren und neue Ereignisse jeder Kamera gelesen werden.",
+        "es": "Frecuencia de lectura del movimiento, los sensores y los nuevos eventos de cada cámara."
+      },
+      "required": false,
+      "default": "5",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "2",
+          "label": {
+            "en": "Every 2 seconds",
+            "fr": "Toutes les 2 secondes",
+            "de": "Alle 2 Sekunden",
+            "es": "Cada 2 segundos"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "Every 5 seconds",
+            "fr": "Toutes les 5 secondes",
+            "de": "Alle 5 Sekunden",
+            "es": "Cada 5 segundos"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "en": "Every 10 seconds",
+            "fr": "Toutes les 10 secondes",
+            "de": "Alle 10 Sekunden",
+            "es": "Cada 10 segundos"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "Every 30 seconds",
+            "fr": "Toutes les 30 secondes",
+            "de": "Alle 30 Sekunden",
+            "es": "Cada 30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "Every minute",
+            "fr": "Chaque minute",
+            "de": "Jede Minute",
+            "es": "Cada minuto"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "snapshot_interval",
+      "type": "select",
+      "label": {
+        "en": "Camera images",
+        "fr": "Images des caméras",
+        "de": "Kamerabilder",
+        "es": "Imágenes de las cámaras"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often the image of each camera added to Gladys is refreshed. An event always sends a fresh one.",
+        "fr": "Fréquence de rafraîchissement de l'image des caméras ajoutées. Un événement en envoie toujours une neuve.",
+        "de": "Wie oft das Bild jeder hinzugefügten Kamera erneuert wird. Ein Ereignis sendet immer ein neues.",
+        "es": "Frecuencia de actualización de la imagen de las cámaras añadidas. Un evento siempre envía una nueva."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "5",
+      "options": [
+        {
+          "value": "0",
+          "label": {
+            "en": "Only on events",
+            "fr": "Seulement sur événement",
+            "de": "Nur bei Ereignissen",
+            "es": "Solo con eventos"
+          }
+        },
+        {
+          "value": "1",
+          "label": {
+            "en": "Every minute",
+            "fr": "Chaque minute",
+            "de": "Jede Minute",
+            "es": "Cada minuto"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "Every 5 minutes",
+            "fr": "Toutes les 5 minutes",
+            "de": "Alle 5 Minuten",
+            "es": "Cada 5 minutos"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "en": "Every 15 minutes",
+            "fr": "Toutes les 15 minutes",
+            "de": "Alle 15 Minuten",
+            "es": "Cada 15 minutos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "Every hour",
+            "fr": "Toutes les heures",
+            "de": "Jede Stunde",
+            "es": "Cada hora"
+          }
+        }
+      ]
+    },
+    {
+      "key": "pir_threshold",
+      "type": "number",
+      "label": {
+        "en": "PIR threshold (%)",
+        "fr": "Seuil du détecteur PIR (%)",
+        "de": "PIR-Schwelle (%)",
+        "es": "Umbral del sensor PIR (%)"
+      },
+      "description": {
+        "en": "The PIR sensor reads motion from this level (1 to 100), as the PIR event of the camera.",
+        "fr": "Le détecteur PIR signale un mouvement à partir de ce niveau (1 à 100), comme l'événement PIR de la caméra.",
+        "de": "Der PIR-Sensor meldet Bewegung ab diesem Pegel (1 bis 100), wie das PIR-Ereignis der Kamera.",
+        "es": "El sensor PIR indica movimiento a partir de este nivel (1 a 100), como el evento PIR de la cámara."
+      },
+      "required": false,
+      "default": 50,
+      "min": 1,
+      "max": 100
+    },
+    {
+      "key": "allow_outputs",
+      "type": "boolean",
+      "label": {
+        "en": "Allow the signal outputs",
+        "fr": "Autoriser les sorties",
+        "de": "Signalausgänge erlauben",
+        "es": "Permitir las salidas de señal"
+      },
+      "description": {
+        "en": "Lets scenes trigger the signal output profiles of the cameras: on a door station they open the door. Scene action only, never a switch. Off by default.",
+        "fr": "Permet aux scènes de déclencher les profils de sortie des caméras : sur un portier, ils ouvrent la porte. Action de scène seulement, jamais un interrupteur. Désactivé par défaut.",
+        "de": "Erlaubt Szenen, die Signalausgangsprofile der Kameras auszulösen: An einer Türstation öffnen sie die Tür. Nur Szenenaktion, nie ein Schalter. Standardmäßig aus.",
+        "es": "Permite que las escenas activen los perfiles de salida de las cámaras: en un portero abren la puerta. Solo acción de escena, nunca un interruptor. Desactivado por defecto."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the names",
+        "fr": "Langue des noms",
+        "de": "Sprache der Namen",
+        "es": "Idioma de los nombres"
+      },
+      "description": {
+        "en": "Language of the feature names and of the messages of the actions. Names are set when a camera is added.",
+        "fr": "Langue des noms de fonctionnalités et des messages des actions. Les noms sont fixés à l'ajout d'une caméra.",
+        "de": "Sprache der Funktionsnamen und der Meldungen der Aktionen. Die Namen werden beim Hinzufügen festgelegt.",
+        "es": "Idioma de los nombres de funciones y de los mensajes de las acciones. Se fijan al añadir una cámara."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": { "en": "English", "fr": "English", "de": "English", "es": "English" }
+        },
+        {
+          "value": "fr",
+          "label": { "en": "Français", "fr": "Français", "de": "Français", "es": "Français" }
+        },
+        {
+          "value": "de",
+          "label": { "en": "Deutsch", "fr": "Deutsch", "de": "Deutsch", "es": "Deutsch" }
+        },
+        {
+          "value": "es",
+          "label": { "en": "Español", "fr": "Español", "de": "Español", "es": "Español" }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "Reads every camera once and lists the sensors found.",
+        "fr": "Lit chaque caméra une fois et liste les capteurs trouvés.",
+        "de": "Liest jede Kamera einmal und listet die gefundenen Sensoren.",
+        "es": "Lee cada cámara una vez y lista los sensores encontrados."
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "event_recorded",
+      "label": {
+        "en": "Event recorded by a MOBOTIX camera",
+        "fr": "Événement enregistré par une caméra MOBOTIX",
+        "de": "Ereignis von einer MOBOTIX-Kamera aufgezeichnet",
+        "es": "Evento grabado por una cámara MOBOTIX"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The camera recorded a new event (motion, PIR, input… as set on the camera). The camera image is fresh.",
+        "fr": "La caméra a enregistré un nouvel événement (mouvement, PIR, entrée… selon ses réglages). Son image est à jour.",
+        "de": "Die Kamera hat ein neues Ereignis aufgezeichnet (Bewegung, PIR, Eingang… je nach Einstellung). Das Kamerabild ist aktuell.",
+        "es": "La cámara grabó un nuevo evento (movimiento, PIR, entrada… según su configuración). Su imagen está al día."
       },
       "fields": [
         {
-          "key": "device",
+          "key": "camera",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": { "en": "Camera", "fr": "Caméra", "de": "Kamera", "es": "Cámara" },
+          "required": false,
+          "description": {
+            "en": "Leave empty for every camera.",
+            "fr": "Laisser vide pour toutes les caméras.",
+            "de": "Leer lassen für alle Kameras.",
+            "es": "Déjelo vacío para todas las cámaras."
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "camera_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Camera name",
+            "fr": "Nom de la caméra",
+            "de": "Name der Kamera",
+            "es": "Nombre de la cámara"
+          }
+        },
+        {
+          "key": "event_date",
+          "type": "string",
+          "label": {
+            "en": "Event date (camera clock)",
+            "fr": "Date de l'événement (horloge de la caméra)",
+            "de": "Datum des Ereignisses (Uhr der Kamera)",
+            "es": "Fecha del evento (reloj de la cámara)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "camera_offline",
+      "label": {
+        "en": "MOBOTIX camera offline",
+        "fr": "Caméra MOBOTIX hors ligne",
+        "de": "MOBOTIX-Kamera offline",
+        "es": "Cámara MOBOTIX sin conexión"
+      },
+      "description": {
+        "en": "A camera that answered stops answering (two readings in a row) or refuses the password.",
+        "fr": "Une caméra qui répondait ne répond plus (deux lectures de suite) ou refuse le mot de passe.",
+        "de": "Eine Kamera, die geantwortet hat, antwortet nicht mehr (zwei Lesungen in Folge) oder lehnt das Passwort ab.",
+        "es": "Una cámara que respondía deja de responder (dos lecturas seguidas) o rechaza la contraseña."
+      },
+      "fields": [
+        {
+          "key": "camera",
+          "type": "select",
+          "source": "devices",
+          "label": { "en": "Camera", "fr": "Caméra", "de": "Kamera", "es": "Cámara" },
+          "required": false,
+          "description": {
+            "en": "Leave empty for every camera.",
+            "fr": "Laisser vide pour toutes les caméras.",
+            "de": "Leer lassen für alle Kameras.",
+            "es": "Déjelo vacío para todas las cámaras."
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "camera_name",
+          "type": "string",
+          "label": {
+            "en": "Camera name",
+            "fr": "Nom de la caméra",
+            "de": "Name der Kamera",
+            "es": "Nombre de la cámara"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_snapshot",
+      "label": {
+        "en": "Refresh a camera image",
+        "fr": "Rafraîchir l'image d'une caméra",
+        "de": "Kamerabild aktualisieren",
+        "es": "Actualizar la imagen de una cámara"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Takes a fresh image of the camera for Gladys, to send it in a message right after.",
+        "fr": "Prend une image neuve de la caméra pour Gladys, à envoyer ensuite dans un message.",
+        "de": "Nimmt ein neues Bild der Kamera für Gladys auf, um es danach in einer Nachricht zu senden.",
+        "es": "Toma una imagen nueva de la cámara para Gladys, para enviarla después en un mensaje."
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
-          "key": "device",
+          "key": "camera",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": { "en": "Camera", "fr": "Caméra", "de": "Kamera", "es": "Cámara" },
           "required": true
         }
-      ],
-      "outputs": [
+      ]
+    },
+    {
+      "key": "play_sound",
+      "label": {
+        "en": "Play a sound on a camera",
+        "fr": "Jouer un son sur une caméra",
+        "de": "Ton an einer Kamera abspielen",
+        "es": "Reproducir un sonido en una cámara"
+      },
+      "description": {
+        "en": "Plays a sound stored on a MOBOTIX camera with a speaker: a chime, a warning.",
+        "fr": "Joue un son enregistré sur une caméra MOBOTIX à haut-parleur : un carillon, un avertissement.",
+        "de": "Spielt einen auf einer MOBOTIX-Kamera mit Lautsprecher gespeicherten Ton ab: Gong, Warnung.",
+        "es": "Reproduce un sonido guardado en una cámara MOBOTIX con altavoz: un carillón, un aviso."
+      },
+      "timeout_seconds": 30,
+      "fields": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "camera",
+          "type": "select",
+          "source": "devices",
+          "label": { "en": "Camera", "fr": "Caméra", "de": "Kamera", "es": "Cámara" },
+          "required": true
+        },
+        {
+          "key": "sound",
+          "type": "string",
+          "label": {
+            "en": "Sound file name",
+            "fr": "Nom du fichier son",
+            "de": "Name der Tondatei",
+            "es": "Nombre del archivo de sonido"
+          },
+          "description": {
+            "en": "As listed in the Sound Profiles of the camera, e.g. Alarm.",
+            "fr": "Tel qu'indiqué dans les profils sonores de la caméra, ex. Alarm.",
+            "de": "Wie in den Tonprofilen der Kamera angegeben, z. B. Alarm.",
+            "es": "Tal como figura en los perfiles de sonido de la cámara, p. ej. Alarm."
+          },
+          "placeholder": {
+            "en": "e.g. Alarm",
+            "fr": "ex. Alarm",
+            "de": "z. B. Alarm",
+            "es": "p. ej. Alarm"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "send_message",
+      "label": {
+        "en": "Send a MxMessage to a camera",
+        "fr": "Envoyer un MxMessage à une caméra",
+        "de": "MxMessage an eine Kamera senden",
+        "es": "Enviar un MxMessage a una cámara"
+      },
+      "description": {
+        "en": "Sends a MxMessageSystem message: the action groups set on the camera react (record, light, sound…).",
+        "fr": "Envoie un message MxMessageSystem : les groupes d'actions de la caméra réagissent (enregistrement, lumière, son…).",
+        "de": "Sendet eine MxMessageSystem-Nachricht: Die Aktionsgruppen der Kamera reagieren (Aufnahme, Licht, Ton…).",
+        "es": "Envía un mensaje MxMessageSystem: los grupos de acciones de la cámara reaccionan (grabación, luz, sonido…)."
+      },
+      "timeout_seconds": 30,
+      "fields": [
+        {
+          "key": "camera",
+          "type": "select",
+          "source": "devices",
+          "label": { "en": "Camera", "fr": "Caméra", "de": "Kamera", "es": "Cámara" },
+          "required": true
+        },
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "Message name",
+            "fr": "Nom du message",
+            "de": "Name der Nachricht",
+            "es": "Nombre del mensaje"
+          },
+          "placeholder": {
+            "en": "e.g. gladys_alarm",
+            "fr": "ex. gladys_alarme",
+            "de": "z. B. gladys_alarm",
+            "es": "p. ej. gladys_alarma"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "trigger_output",
+      "label": {
+        "en": "Trigger a signal output",
+        "fr": "Déclencher une sortie",
+        "de": "Signalausgang auslösen",
+        "es": "Activar una salida de señal"
+      },
+      "description": {
+        "en": "Triggers a signal output profile of the camera: on a door station it opens the door. Only once allowed in the configuration of the integration.",
+        "fr": "Déclenche un profil de sortie de la caméra : sur un portier, il ouvre la porte. Seulement une fois autorisé dans la configuration de l'intégration.",
+        "de": "Löst ein Signalausgangsprofil der Kamera aus: An einer Türstation öffnet es die Tür. Nur wenn in der Konfiguration der Integration erlaubt.",
+        "es": "Activa un perfil de salida de la cámara: en un portero abre la puerta. Solo si se ha autorizado en la configuración de la integración."
+      },
+      "timeout_seconds": 30,
+      "fields": [
+        {
+          "key": "camera",
+          "type": "select",
+          "source": "devices",
+          "label": { "en": "Camera", "fr": "Caméra", "de": "Kamera", "es": "Cámara" },
+          "required": true
+        },
+        {
+          "key": "profile",
+          "type": "string",
+          "label": {
+            "en": "Signal output profile",
+            "fr": "Profil de sortie",
+            "de": "Signalausgangsprofil",
+            "es": "Perfil de salida de señal"
+          },
+          "description": {
+            "en": "Its name in Signal Output Profiles of the camera.",
+            "fr": "Son nom dans les profils de sortie de la caméra.",
+            "de": "Sein Name in den Signalausgangsprofilen der Kamera.",
+            "es": "Su nombre en los perfiles de salida de la cámara."
+          },
+          "placeholder": {
+            "en": "e.g. Door",
+            "fr": "ex. Porte",
+            "de": "z. B. Tür",
+            "es": "p. ej. Puerta"
+          },
+          "required": true
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
+      "key": "mobotix",
+      "label": { "en": "MOBOTIX", "fr": "MOBOTIX", "de": "MOBOTIX", "es": "MOBOTIX" },
       "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+        "en": "Cameras online, the events recorded over 24 hours and the state of each camera.",
+        "fr": "Caméras en ligne, événements enregistrés sur 24 heures et état de chaque caméra.",
+        "de": "Kameras online, aufgezeichnete Ereignisse der letzten 24 Stunden und Zustand jeder Kamera.",
+        "es": "Cámaras en línea, eventos grabados en 24 horas y estado de cada cámara."
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "icon": "video",
+      "settings": [
+        {
+          "key": "camera",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Camera (empty: all)",
+            "fr": "Caméra (vide : toutes)",
+            "de": "Kamera (leer: alle)",
+            "es": "Cámara (vacío: todas)"
+          }
+        },
+        {
+          "key": "show_events",
+          "type": "boolean",
+          "label": {
+            "en": "Show the last events",
+            "fr": "Afficher les derniers événements",
+            "de": "Letzte Ereignisse anzeigen",
+            "es": "Mostrar los últimos eventos"
+          },
+          "default": true
+        },
+        {
+          "key": "show_status",
+          "type": "boolean",
+          "label": {
+            "en": "Show the state of the cameras",
+            "fr": "Afficher l'état des caméras",
+            "de": "Zustand der Kameras anzeigen",
+            "es": "Mostrar el estado de las cámaras"
+          },
+          "default": true
+        }
+      ]
     }
   ]
 }
