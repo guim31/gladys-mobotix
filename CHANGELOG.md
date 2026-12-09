@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
 ### Added
 
 - MOBOTIX cameras and door stations on the local network, through their HTTP
@@ -29,4 +31,5 @@ the notes of the version's GitHub Release.
   of each camera.
 - Texts and documentation in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-mobotix/commits/main
+[Unreleased]: https://github.com/guim31/gladys-mobotix/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-mobotix/releases/tag/v1.0.0
