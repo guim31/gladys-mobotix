@@ -118,3 +118,31 @@ test('concurrent requests share one Digest session without a false refusal', asy
   assert.ok(answers.every((text) => text.includes('mx10-10-11-12')));
   assert.equal(shared.blocked, false);
 });
+
+test('a command still waiting behind a slow request is dropped, never sent late', async () => {
+  const camera = new FakeMobotix({ model: 'm16' });
+  let release;
+  const slow = new Promise((resolve) => {
+    release = resolve;
+  });
+  const request = async (url, options) => {
+    if (url.includes('gettext')) {
+      await slow; // a reading stuck on a slow camera
+    }
+    return camera.request(url, options);
+  };
+  const shared = new MobotixClient({
+    origin: 'http://192.0.2.10',
+    username: USER,
+    password: PASSWORD,
+    request,
+    commandDeadlineMs: 20,
+  });
+  const reading = shared.getText('$(ID.NAM)');
+  const command = shared.rcontrol('sigout', { profile: 'Door' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  release();
+  await reading;
+  await assert.rejects(command, { kind: ERROR_KINDS.BUSY });
+  assert.ok(!camera.requests.some((path) => path.includes('sigout')), 'never sent');
+});

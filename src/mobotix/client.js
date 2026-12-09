@@ -25,6 +25,7 @@ export const ERROR_KINDS = Object.freeze({
   BLOCKED: 'blocked',
   FORBIDDEN: 'forbidden',
   REFUSED: 'refused',
+  BUSY: 'busy',
   HTTP: 'http',
 });
 
@@ -41,6 +42,10 @@ export const REQUEST_TIMEOUT_MS = 10_000;
 // A command (sound, message, signal output) answers at once or not at all:
 // short, so that a failure shows before the scene action times out.
 export const COMMAND_TIMEOUT_MS = 5_000;
+// A command still waiting for its turn after this long is dropped, never sent
+// late: a signal output may open a door, it must not happen after Gladys
+// showed the scene action as failed.
+export const COMMAND_DEADLINE_MS = 10_000;
 
 /** `192.0.2.10`, `cam.local:8080`, `https://192.0.2.10` → an origin, or null. */
 export function toOrigin(host) {
@@ -82,7 +87,8 @@ export class MobotixClient {
    * @param {string} options.password
    * @param {Function} [options.request] network seam (src/mobotix/transport.js)
    */
-  constructor({ origin, username, password, request }) {
+  constructor({ origin, username, password, request, commandDeadlineMs = COMMAND_DEADLINE_MS }) {
+    this.commandDeadlineMs = commandDeadlineMs;
     this.origin = origin;
     this.username = username;
     this.password = password;
@@ -117,8 +123,22 @@ export class MobotixClient {
    * cached Digest one, the camera may have moved to a new nonce: one more try.
    * @returns {Promise<{ status: number, headers: object, body: Buffer }>}
    */
-  get(path, options) {
-    const run = this.queue.then(() => this.exchange(path, options));
+  get(path, options = {}) {
+    let expired = false;
+    const timer =
+      options.deadlineMs > 0
+        ? setTimeout(() => {
+            expired = true;
+          }, options.deadlineMs)
+        : null;
+    timer?.unref?.();
+    const run = this.queue.then(() => {
+      clearTimeout(timer);
+      if (expired) {
+        throw new MobotixError(ERROR_KINDS.BUSY, 'The camera was busy: command not sent');
+      }
+      return this.exchange(path, options);
+    });
     this.queue = run.catch(() => {});
     return run;
   }
@@ -199,6 +219,7 @@ export class MobotixClient {
     const query = new URLSearchParams({ action, ...params }).toString();
     const { body } = await this.get(`/control/rcontrol?${query}`, {
       timeoutMs: COMMAND_TIMEOUT_MS,
+      deadlineMs: this.commandDeadlineMs,
     });
     const text = body.toString('utf8');
     if (RCONTROL_ERROR.test(text.slice(0, 500))) {

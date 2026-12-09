@@ -260,8 +260,16 @@ export class MobotixHub {
 
   readAll({ force }) {
     const run = async () => {
+      const owners = new Map();
+      for (const camera of this.cameras.values()) {
+        if (camera.id && !owners.has(camera.id)) {
+          owners.set(camera.id, camera);
+        }
+      }
       const due = [...this.cameras.values()].filter(
         (camera) =>
+          // A second address of the same camera is not read twice.
+          (!camera.id || owners.get(camera.id) === camera) &&
           !camera.client.blocked &&
           (force || this.now() - camera.lastReadAt >= this.config.intervalMs / 2),
       );
@@ -488,7 +496,10 @@ export class MobotixHub {
       }
       this.statusKey = key; // only once Gladys took it: a failed call is sent again
     } catch (err) {
-      logger.warn(`Gladys refused the connection status: ${err.message}`);
+      if (this.statusFailedKey !== key) {
+        this.statusFailedKey = key; // one line, not one per reading
+        logger.warn(`Gladys refused the connection status: ${err.message}`);
+      }
     }
   }
 
@@ -504,7 +515,6 @@ export class MobotixHub {
     if (!image) {
       throw new ActionFailure(TEXT.snapshotFailed);
     }
-    camera.lastImage = { at: this.now(), image };
     return image;
   }
 
@@ -524,6 +534,7 @@ export class MobotixHub {
     camera.lastSnapshotAt = at;
     const image = await this.takeImage(camera);
     await this.gladys.publishCameraImage(device.external_id, image);
+    camera.lastImage = { at };
   }
 
   async snapshotTick() {
@@ -607,16 +618,20 @@ export class MobotixHub {
       logger.info(`${this.displayName(camera)}: image already fresh for a scene`);
       return;
     }
+    let image;
     try {
       camera.lastSnapshotAt = at;
-      const image = await this.takeImage(camera);
+      image = await this.takeImage(camera);
+    } catch (err) {
+      throw err instanceof ActionFailure ? err : new ActionFailure(errorText(err));
+    }
+    try {
       await this.gladys.publishCameraImage(device.external_id, image);
     } catch (err) {
-      if (err instanceof ActionFailure) {
-        throw err;
-      }
-      throw new ActionFailure(err.kind ? errorText(err) : TEXT.snapshotFailed);
+      logger.warn(`${this.displayName(camera)}: image refused by Gladys (${err.message})`);
+      throw new ActionFailure(TEXT.publishRefused);
     }
+    camera.lastImage = { at };
     logger.info(`${this.displayName(camera)}: image refreshed by a scene`);
   }
 

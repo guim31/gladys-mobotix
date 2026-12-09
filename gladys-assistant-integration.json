@@ -454,7 +454,7 @@
         "de": "Spielt einen auf einer MOBOTIX-Kamera mit Lautsprecher gespeicherten Ton ab: Gong, Warnung.",
         "es": "Reproduce un sonido guardado en una cámara MOBOTIX con altavoz: un carillón, un aviso."
       },
-      "timeout_seconds": 15,
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "camera",
@@ -502,7 +502,7 @@
         "de": "Sendet eine MxMessageSystem-Nachricht: Die Aktionsgruppen der Kamera reagieren (Aufnahme, Licht, Ton…).",
         "es": "Envía un mensaje MxMessageSystem: los grupos de acciones de la cámara reaccionan (grabación, luz, sonido…)."
       },
-      "timeout_seconds": 15,
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "camera",
@@ -544,7 +544,7 @@
         "de": "Löst ein Signalausgangsprofil der Kamera aus: An einer Türstation öffnet es die Tür. Nur wenn in der Konfiguration der Integration erlaubt.",
         "es": "Activa un perfil de salida de la cámara: en un portero abre la puerta. Solo si se ha autorizado en la configuración de la integración."
       },
-      "timeout_seconds": 15,
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "camera",

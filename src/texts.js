@@ -58,6 +58,12 @@ export const ERROR_TEXT = {
     de: 'Die Kamera hat den Befehl abgelehnt: Prüfe den Namen des Profils oder der Datei.',
     es: 'La cámara rechazó la orden: compruebe el nombre del perfil o del archivo.',
   },
+  [ERROR_KINDS.BUSY]: {
+    en: 'The camera was busy: the command was not sent, try again.',
+    fr: "La caméra était occupée : la commande n'a pas été envoyée, réessayez.",
+    de: 'Die Kamera war beschäftigt: Der Befehl wurde nicht gesendet, versuche es erneut.',
+    es: 'La cámara estaba ocupada: la orden no se envió, inténtelo de nuevo.',
+  },
   [ERROR_KINDS.HTTP]: {
     en: 'The camera gave an unexpected answer: is it a MOBOTIX camera?',
     fr: 'La caméra a donné une réponse inattendue : est-ce bien une caméra MOBOTIX ?',
@@ -129,6 +135,12 @@ export const TEXT = {
     fr: "Les sorties ne sont pas autorisées : activez-les dans la configuration de l'intégration.",
     de: 'Die Ausgänge sind nicht erlaubt: Aktiviere sie in der Konfiguration der Integration.',
     es: 'Las salidas no están permitidas: actívelas en la configuración de la integración.',
+  },
+  publishRefused: {
+    en: 'Gladys refused the image: is the camera in private mode?',
+    fr: "Gladys a refusé l'image : la caméra est-elle en mode privé ?",
+    de: 'Gladys hat das Bild abgelehnt: Ist die Kamera im Privatmodus?',
+    es: 'Gladys rechazó la imagen: ¿está la cámara en modo privado?',
   },
   snapshotFailed: {
     en: 'The camera did not send a usable image (JPEG of 150 KB at most).',
