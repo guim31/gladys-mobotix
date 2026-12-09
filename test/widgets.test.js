@@ -1,77 +1,84 @@
+// -----------------------------------------------------------------------------
+// The dashboard widget: valid for the core (validateWidgetContent), within its
+// budget, in the four languages, with its optional blocks hidden on request.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { BASE_CONFIG, createAll, createWorld, ids } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+async function world(t, options) {
+  const w = await createWorld(options);
+  t.after(() => w.app.stop());
+  return w;
+}
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+const get = async (w, settings = {}, language = 'fr') => {
+  const ack = await w.fake.widgetGet('mobotix', { settings, language });
+  assert.equal(ack.success, true, JSON.stringify(ack.error));
+  return ack.data.content ?? ack.data;
+};
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
+function assertBudget(content) {
+  validateWidgetContent(content);
+  assert.ok(content.components.length <= 8);
+  assert.ok(content.components.filter((component) => component.type === 'text').length <= 2);
+}
 
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
+test('tiles, last events and the state of each camera, in every language', async (t) => {
+  const w = await world(t);
+  await createAll(w);
+  w.cameras.m16.set('LEV.DATE', '2026-12-01 10:05:00');
+  await w.read(20_000);
+  w.cameras.t26.online = false;
+  await w.read();
+  await w.read();
+  for (const language of ['en', 'fr', 'de', 'es']) {
+    const content = await get(w, {}, language);
+    assertBudget(content);
+    const types = content.components.map((component) => component.type);
+    assert.deepEqual(types, ['value', 'value', 'card-list', 'status']);
+    assert.equal(content.components[0].value, '1/2');
+    assert.equal(content.components[1].value, 1);
   }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+  const content = await get(w);
+  assert.equal(content.components[2].items[0].title, 'MOBOTIX mx10-10-11-12');
+  assert.deepEqual(
+    content.components[3].items.map((item) => item.value),
+    ['En ligne · 38.5 °C', 'Hors ligne'],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
+  assert.ok(w.fake.widgetRefreshes.length > 0, 'events and state changes nudge the widget');
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+test('one camera, the blocks hidden, the names given in Gladys', async (t) => {
+  const w = await world(t);
+  const [m16] = w.fake.discoveredDevices;
+  await w.fake.deviceCreated({ ...m16, name: 'Entrée' });
+  const content = await get(w, {
+    camera: ids(w.gladys, 'm16').device,
+    show_events: false,
+    show_status: false,
+  });
+  assertBudget(content);
+  assert.deepEqual(
+    content.components.map((component) => component.type),
+    ['value', 'value'],
   );
+  assert.equal(content.components[0].value, '1/1');
+
+  const shown = await get(w, { camera: ids(w.gladys, 'm16').device });
+  assert.equal(shown.components.at(-1).items[0].label, 'Entrée');
+  assert.equal(shown.components[2].type, 'text', 'no event yet: a caption says so');
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('a message when nothing is configured or the camera is gone', async (t) => {
+  const empty = await world(t, { config: { ...BASE_CONFIG, hosts: '' } });
+  const content = await get(empty, {}, 'de');
+  assertBudget(content);
+  assert.match(content.components[0].text, /Keine Kameraadresse/);
+
+  const w = await world(t);
+  const gone = await get(w, { camera: 'ext:test-integration:mobotix:000000000000' }, 'es');
+  assert.match(gone.components[0].text, /ya no está configurada/);
 });

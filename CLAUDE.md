@@ -32,14 +32,22 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+src/app.js                        registers every handler on the SDK client, returns the hub
+src/hub.js                        cameras, reading timer, events, images, commands, status
+src/devices.js                    feature keys, names (4 languages), buildDevice, featureValues
+src/mobotix/client.js             HTTP API client of one camera (Basic/Digest, stop on refusal)
+src/mobotix/sensors.js            the gettext message and its parser
+src/mobotix/digest.js             HTTP Digest (from gladys-axis)
+src/mobotix/transport.js          node:http request seam (self-signed HTTPS accepted)
+src/image.js                      snapshots fitted under the 150 KB of Gladys
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/widgets.js                    dashboard widget `mobotix`
+src/texts.js                      every container text in en/fr/de/es, ActionFailure
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/store.js                      what was learned of each camera, under /data
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (same sections)
+test/helpers/fakeMobotix.js       fake camera after the MOBOTIX manual (also a real HTTP server)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
@@ -259,3 +267,22 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## MOBOTIX (cette intégration)
+
+- Source : MOBOTIX Camera Software Manual (« Remote-Controlling the MOBOTIX Camera », « Variable
+  Description »). Pas d'intégration Home Assistant MOBOTIX dans le cœur, pas de caméra pour tester.
+- **Une requête par lecture** : `/control/rcontrol?action=gettext&message=…` remplace les variables
+  `$(GROUP.VAR)` (25 au plus par message). Le message est encadré de marqueurs
+  (`GLADYS-MX[…]GLADYS-MX`), champs séparés par `|`. Une variable absente du modèle revient vide,
+  non remplacée ou en substitut : le manuel ne dit pas lequel, les trois donnent `null`.
+- Identité : `$(ID.MAC)` (`00:03:C5:…`), jamais l'adresse. Un capteur vu une fois reste (pas de
+  fonctionnalité qui disparaît sur une lecture ratée).
+- Événements : `$(LEV.DATE)` qui change = nouvel événement enregistré. La première lecture après un
+  démarrage ne compte jamais.
+- `$(SEN.VM1)` liste les fenêtres de mouvement déclenchées **à l'instant** : le mouvement est lu,
+  pas poussé (la caméra ne peut pas joindre le conteneur sans port publié).
+- Les sorties (`rcontrol?action=sigout&profile=…`) ouvrent une porte sur un portier : action de
+  scène seulement, refusée tant que `allow_outputs` est faux, envoyée une fois.
+- Les lignes d'erreur de `rcontrol` (`Error: …`) sont supposées d'après la doc, non vérifiées.
+- Images : `/cgi-bin/image.jpg?size=…&quality=…&error=empty`, repli `/record/current.jpg`.

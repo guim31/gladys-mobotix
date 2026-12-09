@@ -30,6 +30,20 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- the user name and password of the cameras, kept in the Gladys configuration,
+  sent only to the configured cameras (Basic authentication, or Digest when the
+  camera asks for it — prefer HTTPS with Basic), never logged nor stored under
+  `/data`;
+- under `/data`, only what was learned of each camera: its address, MAC
+  address, name, firmware and sensors;
+- network: HTTP(S) requests to the configured camera addresses only. Nothing
+  goes to the internet. HTTPS accepts the self-signed certificate of the
+  cameras.
+- the signal outputs (which may open a door) are refused unless allowed in the
+  configuration, and only reachable from a scene action.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the cameras the integration talks to.
